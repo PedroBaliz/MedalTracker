@@ -6,3 +6,6 @@ out/
 .idea/
 
 *.log
+
+medalhas.csv
+medalhas.csv.tmp

@@ -8,14 +8,16 @@ public class Medalha {
     private String campeonato;
     private String categoria;
     private CorMedalha cor;
+    private boolean individual;
 
     public Medalha(int id, int ano, String campeonato,
-                   String categoria, CorMedalha cor) {
+                   String categoria, CorMedalha cor, boolean individual) {
         this.id = id;
         this.ano = ano;
         this.campeonato = campeonato;
         this.categoria = categoria;
         this.cor = cor;
+        this.individual = individual;
     }
 
     public int getId() {
@@ -52,5 +54,13 @@ public class Medalha {
 
     public void setCor(CorMedalha cor) {
         this.cor = cor;
+    }
+
+    public boolean isIndividual() {
+        return individual;
+    }
+
+    public void setIndividual(boolean individual) {
+        this.individual = individual;
     }
 }

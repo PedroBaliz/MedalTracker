@@ -3,41 +3,43 @@ package br.com.medaltracker.service;
 
 import br.com.medaltracker.model.CorMedalha;
 import br.com.medaltracker.model.Medalha;
+import br.com.medaltracker.repository.MedalhaRepository;
 
+import java.io.IOException;
+import java.time.Year;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class MedalhaService {
 
-    private final List<Medalha> medalhas = new ArrayList<>();
-    private int proximoId = 1;
+    public static final int ANO_MINIMO = 1900;
 
-    public void cadastrar(int ano, String campeonato,
-                          String categoria, CorMedalha cor) {
+    private final MedalhaRepository repository;
+    private final List<Medalha> medalhas;
+    private int proximoId;
+
+    public MedalhaService(MedalhaRepository repository) throws IOException {
+        this.repository = repository;
+        this.medalhas = new ArrayList<>(repository.carregar());
+        this.proximoId = calcularProximoId();
+    }
+
+    public Medalha cadastrar(int ano, String campeonato, String categoria,
+                             CorMedalha cor, boolean individual) throws IOException {
+        validar(ano, campeonato, categoria, cor);
+
         Medalha medalha = new Medalha(
-            proximoId++, ano, campeonato, categoria, cor
+            proximoId++, ano, campeonato.trim(), categoria.trim(), cor, individual
         );
 
         medalhas.add(medalha);
-        System.out.println("Medalha cadastrada com sucesso!");
+        repository.salvar(medalhas);
+        return medalha;
     }
 
-    public void listar() {
-        if (medalhas.isEmpty()) {
-            System.out.println("Nenhuma medalha cadastrada.");
-            return;
-        }
-
-        for (Medalha medalha : medalhas) {
-            System.out.println("-------------------------");
-            System.out.println("ID: " + medalha.getId());
-            System.out.println("Ano: " + medalha.getAno());
-            System.out.println("Campeonato: " + medalha.getCampeonato());
-            System.out.println("Categoria: " + medalha.getCategoria());
-            System.out.println("Cor: " + medalha.getCor());
-        }
-
-        System.out.println("-------------------------");
+    public List<Medalha> listar() {
+        return Collections.unmodifiableList(medalhas);
     }
 
     public int quantidade() {
@@ -56,8 +58,22 @@ public class MedalhaService {
         return quantidade;
     }
 
-    public boolean atualizar(int id, int ano, String campeonato,
-                             String categoria, CorMedalha cor) {
+    public int quantidadeIndividuais() {
+        int quantidade = 0;
+
+        for (Medalha medalha : medalhas) {
+            if (medalha.isIndividual()) {
+                quantidade++;
+            }
+        }
+
+        return quantidade;
+    }
+
+    public boolean atualizar(int id, int ano, String campeonato, String categoria,
+                             CorMedalha cor, boolean individual) throws IOException {
+        validar(ano, campeonato, categoria, cor);
+
         Medalha medalha = buscarPorId(id);
 
         if (medalha == null) {
@@ -65,14 +81,16 @@ public class MedalhaService {
         }
 
         medalha.setAno(ano);
-        medalha.setCampeonato(campeonato);
-        medalha.setCategoria(categoria);
+        medalha.setCampeonato(campeonato.trim());
+        medalha.setCategoria(categoria.trim());
         medalha.setCor(cor);
+        medalha.setIndividual(individual);
 
+        repository.salvar(medalhas);
         return true;
     }
 
-    public boolean excluir(int id) {
+    public boolean excluir(int id) throws IOException {
         Medalha medalha = buscarPorId(id);
 
         if (medalha == null) {
@@ -80,10 +98,11 @@ public class MedalhaService {
         }
 
         medalhas.remove(medalha);
+        repository.salvar(medalhas);
         return true;
     }
 
-    private Medalha buscarPorId(int id) {
+    public Medalha buscarPorId(int id) {
         for (Medalha medalha : medalhas) {
             if (medalha.getId() == id) {
                 return medalha;
@@ -91,5 +110,49 @@ public class MedalhaService {
         }
 
         return null;
+    }
+
+    private void validar(int ano, String campeonato, String categoria, CorMedalha cor) {
+        int anoAtual = Year.now().getValue();
+
+        if (ano < ANO_MINIMO || ano > anoAtual) {
+            throw new IllegalArgumentException(
+                "O ano deve estar entre " + ANO_MINIMO + " e " + anoAtual + "."
+            );
+        }
+
+        validarTexto(campeonato, "Campeonato");
+        validarTexto(categoria, "Categoria");
+
+        if (cor == null) {
+            throw new IllegalArgumentException("Selecione a cor da medalha.");
+        }
+    }
+
+    private void validarTexto(String texto, String nomeCampo) {
+        if (texto == null || texto.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                "O campo " + nomeCampo + " não pode ficar vazio."
+            );
+        }
+
+        if (texto.contains(MedalhaRepository.SEPARADOR)) {
+            throw new IllegalArgumentException(
+                "O campo " + nomeCampo + " não pode conter o caractere \""
+                    + MedalhaRepository.SEPARADOR + "\"."
+            );
+        }
+    }
+
+    private int calcularProximoId() {
+        int maiorId = 0;
+
+        for (Medalha medalha : medalhas) {
+            if (medalha.getId() > maiorId) {
+                maiorId = medalha.getId();
+            }
+        }
+
+        return maiorId + 1;
     }
 }
